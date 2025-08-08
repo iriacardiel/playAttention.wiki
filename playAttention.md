@@ -31,8 +31,9 @@ The code repository includes the implementation of both GPT and GPT-2 models, as
 
 - ```train_gpt.py``` and ```train_gpt2.py```: Loads the configuration and the GPT models and launches the training loop. After training, an example of text generation will be executed, and a log files detailing the training process will be saved in the ```logs/``` folder. For example, you can find the train / val loss plot that is generated during training:
 
-<img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/logs/GPT_training_20250722_1758_cuda:0/losses.png" alt="Training losses graph" width="75%" />
-
+<p align="center">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/logs/GPT_training_20250722_1758_cuda:0/losses.png"  width="750">
+</p>
 
 - ```Config.py```: Defines the data model for the GPT models configuration, including hyperparameters and design choices related to the architecture. This configuration is necessary for loading and training the model. 
 
