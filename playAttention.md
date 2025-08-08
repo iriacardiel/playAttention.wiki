@@ -31,7 +31,7 @@ The code repository includes the implementation of both GPT and GPT-2 models, as
 
 - ```train_gpt.py``` and ```train_gpt2.py```: Loads the configuration and the GPT models and launches the training loop. After training, an example of text generation will be executed, and a log files detailing the training process will be saved in the ```logs/``` folder. For example, you can find the train / val loss plot that is generated during training:
 
-<img src="logs/GPT_training_20250722_1758_cuda:0/losses.png" alt="Training losses graph" width="75%" />
+<img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/logs/GPT_training_20250722_1758_cuda:0/losses.png" alt="Training losses graph" width="75%" />
 
 
 - ```Config.py```: Defines the data model for the GPT models configuration, including hyperparameters and design choices related to the architecture. This configuration is necessary for loading and training the model. 
@@ -55,7 +55,11 @@ GPT and GPT-2 models are trained on different data. The aim of building GPT was 
 
 Both datasets are available in the `data/` folder, as well as one ingestion script for each dataset:
 
-- Tiny Shakespeare dataset: The dataset is a small text file containing the complete works of William Shakespeare, which is available at: https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt. It can be directly stored as .txt file in the `data/` folder. Although a shard version of the dataset is also available in the `data/` folder, it is not necessary to use it for training, as the entire dataset can be loaded into memory without issues.
+- Tiny Shakespeare dataset: The dataset is a small text file containing the complete works of William Shakespeare, which is available at:
+
+> `https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt`
+
+It can be directly stored as .txt file in the `data/` folder. Although a shard version of the dataset is also available in the `data/` folder, it is not necessary to use it for training, as the entire dataset can be loaded into memory without issues.
 
 - EduFineWEB dataset: The dataset is considerably larger. Downloading it as raw text file is not feasible due to its size, so you can find a preprocess script in the `data/` folder that will download the dataset and tokenize it by shards of 100K tokens each. The script will also save the tokenized dataset in the `data/` folder.
 
