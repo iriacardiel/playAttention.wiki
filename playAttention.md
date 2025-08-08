@@ -20,7 +20,7 @@ This is a list of videos, tutorials, and posts that have helped me throughout my
 # Transformer Architecture (Decoder Only)
 
 <p align="center">
-  <img src="media/transformers.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/transformers.svg" width="750">
 </p>
 
 # The code repository
@@ -86,7 +86,7 @@ Once the text split is tokenized, random sequences are sampled to generate `xb` 
 Each batch includes multiple input/output sequence pairs, as illustrated below:
 
 <p align="center">
-  <img src="media/batch_generation.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/batch_generation.svg" width="750">
 </p>
 
 At each training step, a random batch is extracted from the training split.
@@ -106,7 +106,7 @@ This is done through an Embedding Layer with learnable parameters.
 
 
 <p align="center">
-  <img src="media/embedding_process.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/embedding_process.svg" width="750">
 </p>
 
 After obtaining token embeddings, an additional **positional encoding** step is applied so that the model can incorporate information about the order of tokens in the sequence, something that pure embeddings alone do not capture.
@@ -117,7 +117,7 @@ _WIP_
 
 
 <p align="center">
-  <img src="media/attention.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/attention.svg" width="750">
 </p>
 
 ### Flash Attention (only implemented in `model_gpt2.py`)
@@ -147,7 +147,7 @@ else:
 _WIP_
 
 <p align="center">
-  <img src="media/feedforward.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/feedforward.svg" width="750">
 </p>
 
 ## LLM Head
@@ -155,7 +155,7 @@ _WIP_
 _WIP_
 
 <p align="center">
-  <img src="media/llm_head.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/llm_head.svg" width="750">
 </p>
 
 
@@ -170,7 +170,7 @@ watch -n 0.5 nvidia-smi
 ```
 
 <p align="center">
-  <img src="media/nvidia-smi-screenshot.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/nvidia-smi-screenshot.png" width="750">
 </p>
 
 For example in the image above:
@@ -194,7 +194,7 @@ When training models, the choice of data type significantly impacts both perform
 Using lower-precision data types like **FP16 or BF16 can significantly reduce memory consumption** and improve **training speed**, especially for large-scale models. However, careful implementation is required to avoid precision-related issues.
 
 <p align="center">
-  <img src="media/NVIDIA-A100-details.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/NVIDIA-A100-details.png" width="750">
 </p>
 
 ## Tensor Cores (only implemented in `training-gpt2.py`)
@@ -204,11 +204,11 @@ Using lower-precision data types like **FP16 or BF16 can significantly reduce me
 Tensor Cores are specialized hardware units in modern NVIDIA GPUs designed to speed up matrix operations, which are essential for deep learning. They work best with mixed-precision training. This approach makes training faster and more efficient while maintaining accuracy. 
 
 <p align="center">
-  <img src="media/tensor-cores.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/tensor-cores.png" width="750">
 </p>
 
 <p align="center">
-  <img src="media/tensor-cores-2.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/tensor-cores-2.png" width="750">
 </p>
 
 ### How it works?
@@ -239,7 +239,7 @@ Automatic Mixed Precision (AMP) is a feature in PyTorch that automatically selec
 https://docs.pytorch.org/tutorials/recipes/recipes/amp_recipe.html
 
 <p align="center">
-  <img src="media/autocast.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/autocast.png" width="750">
 </p>
 
 ### Example Usage
@@ -260,11 +260,11 @@ As you can see, the `torch.autocast` context manager is used to wrap the forward
 Torch Compile is a feature in PyTorch that optimizes the execution of your model by reducing unnecessary memory movements and improving computational efficiency. It compiles the entire model into a more efficient representation, minimizing the overhead of Python's dynamic execution.
 
 <p align="center">
-  <img src="media/GPU-memory.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/GPU-memory.png" width="750">
 </p>
 
 <p align="center">
-  <img src="media/GPU-memory-2.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/GPU-memory-2.png" width="750">
 </p>
 
 ### Why Use Torch Compile?
