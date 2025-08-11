@@ -95,6 +95,7 @@ make
 ```
 
 # Architecture step by step:
+
 ## Datasets
 
 During the creation of this repository, two main datasets where used:
@@ -118,16 +119,28 @@ I recommend to follow the tutorial on Byte Pair Encoding [Let's build the GPT To
 
 GPT and GPT-2 models are trained on different data. The aim of building GPT was to understand the architecture and how it works, so the dataset used is a small one: the Tiny Shakespeare dataset. The aim of building GPT-2 was to reproduce the architecture and training process of GPT-2, so the dataset used is a larger one: the EduFineWEB of 10B Tokens.
 
+### Traininig / Validation Splits
+
+After tokenizing the dataset, it is time to split intro train and validation sets.
+
+For example, for the Tiny Shakespeare Dataset, the selected `train_val_split` is `0.9`. 
+
+- 90% for Training Split
+- 10% for Validation Split
+
+For the EduFineWEB dataset, 1 shard of 100K tokens is used for validation, while the rest is used for training.
+
 # Dataset Loading: 
 
 Later in the training scripts, the dataloaders will handle the loading of the dataset into batches for training and validation. Each batch contains a fixed number of sequences of a given length, extracted from the tokenized text.
 
 Currently in this repository we can find two different techniques for loading the datasets. 
 
-For small size datasetes like Tiny Shakespeare, our dataloader tokenizes the text during training / validation time, before generating the batches. 
+* **DataLoader from `.txt`**: For small size datasetes like **Tiny Shakespeare**, our dataloader tokenizes the text during training / validation time, before generating the batches. For this to work, download the dataset directly to the `data/tiny_shakespeare/text/` folder in a file called 'tinyshakespeare.txt`.
 
-`class DataLoaderFromTxt:
-    def __init__(self, B:int, T:int, process_rank:int=0, num_processes:int=1, split:Literal['train', 'val']='train'):
+```
+class DataLoaderFromTxt:
+    def __init__(self, B:int, T:int, ..., split:Literal['train', 'val']='train'):
         self.B = B # batch size
         self.T = T # sequence size
         self.split = split  # Store split type train / val
@@ -147,27 +160,54 @@ For small size datasetes like Tiny Shakespeare, our dataloader tokenizes the tex
         split_idx = int(config.train_val_ratio * len(self.tokens)) 
         self.train_tokens = self.tokens[:split_idx] # train split 
         self.val_tokens = self.tokens[split_idx:] # validation split
-`
 
-Downloading it as raw text file is not feasible due to its size, so it is better to split it in shards and save the tokenized shards locally. The training script will later load this shards directly, avoiding to tokenize during laoding. , so you can find a preprocess The dataset fits into 100 shards of max 100K each (99 for training, 1 for validation)
+...
+```
+
+* **Dataloader from tokenized shards**: For big dataset sizes like **EduFineWEB** downloading the the raw text files is not feasible due to their size, so it is better to split it in shards and save the tokenized shards locally. This is done running the script `data/ingest_fineweb.py` once. The training script will later load this shards directly with the Dataloader. EduFineWEB 10BT fits into 100 shards of max 100K each (99 for training, 1 for validation).
 
 
-Later in the training scripts, the dataloaders will handle the loading of the dataset into batches for training and validation.
+```
+class DataLoaderFromTokenShards:
+    def __init__(self, B:int, T:int, ..., split:Literal['train', 'val']='train'):
+        self.B = B # batch size
+        self.T = T # sequence size
+        self.split = split  # Store split type train / val
+        assert split in {'train','val'} 
 
-### Traininig / Validation Splits
+        # Load shard from disk and use them later to load the files
+        shard_names = os.listdir(DATA_PATH) # Get all shard file names in the root
+        shard_names = [s for s in shard_names if split in s] # Check if 'test' or 'train' is in the shard file name
+        shard_names = sorted(shard_names) # Sort shard names
+        shard_names = [os.path.join(DATA_PATH, s) for s in shard_names] # Create absolute path names for each shard
+        self.shard_names = shard_names
+        
+        assert len(shard_names) > 0, f"No shard files found for split {split}"
+        
+        ...
+        
+        # Reset
+        self.reset()
+        
+        # Vocab size from the tokenizer
+        self.vocab_size = tokenizer.n_vocab
+            
+    def reset(self):
+        """
+        Reset the data loader to the initial state.
+        """
+        self.current_shard = 0
+        self.tokens = torch.tensor(np.load(self.shard_names[self.current_shard]), dtype = torch.long)  # Convert to long tensor
+        self.current_position = self.B * self.T  # state: initialize current position 
+... 
+```
 
-After tokenizing the dataset, it is time to split intro train and validation sets.
-
-For example, for the Tiny Shakespeare Dataset, the selected `train_val_split` is `0.9`. 
-
-- 90% for Training Split
-- 10% for Validation Split
-
-For the EduFineWEB dataset, 1 shard of 100K tokens is used for validation, while the rest is used for training.
 
 ### Batch Generation
 
-For each split, batches of sequences are extracted to create **input-target pairs** (i.e., the input to the transformer and its target output to predict). One  batch will be used in each training step and the sequences in each batch will be processed in parallel.
+Once the content is loaded in as tokens, the batch extraction can occur.
+
+For each split (train / val), batches of sequences are extracted to create **input-target pairs** (i.e., the input to the transformer and its target output to predict). One  batch will be used in each training step and the sequences in each batch will be processed in parallel.
 
 The batch generation process begins after tokenizing the text and splitting it into train and validation sets. (*)
 
