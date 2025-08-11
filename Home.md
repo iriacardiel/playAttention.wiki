@@ -175,7 +175,7 @@ Instead, each token ID is projected into a lower-dimensional **embedding space**
 This is done through an Embedding Layer with learnable parameters.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/embedding_process.svg" width="1000">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/embedding_process.svg">
 </p>
 
 Pure embeddings alone do not capture token order. For that reason, an additional **positional encoding** step is applied so that the model can incorporate this information.
