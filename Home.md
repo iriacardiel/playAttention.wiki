@@ -29,7 +29,7 @@ This is a list of videos, tutorials, and posts that have helped me throughout my
 # Transformer Architecture (Decoder Only)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/transformers.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/transformers.svg">
 </p>
 
 # The code repository
@@ -41,7 +41,7 @@ The code repository includes the implementation of both GPT and GPT-2 models, as
 -  **```train/```**: scritps ```train_GPT.py``` and ```train_GPT2.py``` load the configuration and the GPT models and launches the training loop. After training, an example of text generation will be executed, and a log files detailing the training process will be saved in the **```results/```** folder. For example, you can find the train / val loss plot that is generated during training:
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/results/GPT_training_20250722_1758_cuda:0/losses.png"  width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/results/GPT_training_20250722_1758_cuda:0/losses.png">
 </p>
 
 - **```Config.py```**: Defines the data model for the GPT models configuration, including hyperparameters and design choices related to the architecture. This configuration is necessary for loading and training the model. 
@@ -156,7 +156,7 @@ Batch parameters:
 **Example illustration:**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/batch_generation.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/batch_generation.svg">
 </p>
 
 During **training**, a random batch is drawn from the training split at each step.
@@ -187,7 +187,7 @@ _WIP_
 
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/attention.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/attention.svg">
 </p>
 
 ### Flash Attention (only implemented in `model_gpt2.py`)
@@ -217,7 +217,7 @@ else:
 _WIP_
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/feedforward.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/feedforward.svg">
 </p>
 
 ## LLM Head
@@ -225,7 +225,7 @@ _WIP_
 _WIP_
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/llm_head.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/llm_head.svg">
 </p>
 
 
@@ -240,7 +240,7 @@ watch -n 0.5 nvidia-smi
 ```
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/nvidia-smi-screenshot.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/nvidia-smi-screenshot.png">
 </p>
 
 For example in the image above:
@@ -264,7 +264,7 @@ When training models, the choice of data type significantly impacts both perform
 Using lower-precision data types like **FP16 or BF16 can significantly reduce memory consumption** and improve **training speed**, especially for large-scale models. However, careful implementation is required to avoid precision-related issues.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/NVIDIA-A100-details.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/NVIDIA-A100-details.png">
 </p>
 
 ## Tensor Cores (only implemented in `training-gpt2.py`)
@@ -274,11 +274,11 @@ Using lower-precision data types like **FP16 or BF16 can significantly reduce me
 Tensor Cores are specialized hardware units in modern NVIDIA GPUs designed to speed up matrix operations, which are essential for deep learning. They work best with mixed-precision training. This approach makes training faster and more efficient while maintaining accuracy. 
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/tensor-cores.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/tensor-cores.png">
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/tensor-cores-2.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/tensor-cores-2.png">
 </p>
 
 ### How it works?
@@ -309,7 +309,7 @@ Automatic Mixed Precision (AMP) is a feature in PyTorch that automatically selec
 https://docs.pytorch.org/tutorials/recipes/recipes/amp_recipe.html
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/autocast.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/autocast.png">
 </p>
 
 ### Example Usage
@@ -330,11 +330,11 @@ As you can see, the `torch.autocast` context manager is used to wrap the forward
 Torch Compile is a feature in PyTorch that optimizes the execution of your model by reducing unnecessary memory movements and improving computational efficiency. It compiles the entire model into a more efficient representation, minimizing the overhead of Python's dynamic execution.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/GPU-memory.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/GPU-memory.png">
 </p>
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/GPU-memory-2.png" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/GPU-memory-2.png">
 </p>
 
 ### Why Use Torch Compile?
