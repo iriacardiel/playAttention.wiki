@@ -100,7 +100,7 @@ make
 
 Two main datasets where used:
 
--** Tiny Shakespeare** - Text file containing the complete works of William Shakespeare, which is available at: `https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt`. Load it to `data/tiny_shakespeare/text/input.txt`.
+- **Tiny Shakespeare** - Text file containing the complete works of William Shakespeare, which is available at: `https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt`. Load it to `data/tiny_shakespeare/text/input.txt`.
 
 - EduFineWEB 10BT - The dataset is considerably larger (10BT) https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 
@@ -110,15 +110,15 @@ Transformers operate on integers, not raw text. Tokenization maps text to a sequ
 
 **Token IDs range:** conventionally 0 … vocab_size-1. Some implementations reserve special IDs (e.g., for padding or BOS/EOS) — align your code and docs on the exact convention you use.
 
--** Character-level tokenizer** (custom_tokenizers.py): vocabulary equals the number of unique characters in the corpus (e.g., 65 on Tiny Shakespeare).
+- **Character-level tokenizer** (custom_tokenizers.py): vocabulary equals the number of unique characters in the corpus (e.g., 65 on Tiny Shakespeare).
 
--** Subword/BPE tokenizer **(e.g., tiktoken): vocabulary typically in the tens of thousands (e.g., GPT‑2’s tokenizer has 50,257 tokens). Subword tokens compress text better than characters, so sequences are shorter for the same text.
+- **Subword/BPE tokenizer** (e.g., tiktoken): vocabulary typically in the tens of thousands (e.g., GPT‑2’s tokenizer has 50,257 tokens). Subword tokens compress text better than characters, so sequences are shorter for the same text.
 
 **Trade‑offs**
 
 - Char‑level: **small vocab, longer sequences** → the softmax/output layer is cheap, but attention cost grows with sequence length.
 
-- BPE: **larger vocab, shorter sequences ** → the embedding/output layers are bigger (heavier softmax), but attention sees fewer steps.
+- BPE: **larger vocab, shorter sequences** → the embedding/output layers are bigger (heavier softmax), but attention sees fewer steps.
 
 In practice, step time depends on both vocab size (embedding + logits projection) and sequence length (attention). For quick functional tests, prefer char‑level; for realistic pretraining, prefer BPE.
 
