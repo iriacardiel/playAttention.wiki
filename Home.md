@@ -98,45 +98,51 @@ make
 
 ## Datasets
 
-During the creation of this repository, two main datasets where used:
+Two main datasets where used:
 
-- Tiny Shakespeare dataset: The dataset is a small text file containing the complete works of William Shakespeare, which is available at: `https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt`. 
+-** Tiny Shakespeare** - Text file containing the complete works of William Shakespeare, which is available at: `https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt`. Load it to `data/tiny_shakespeare/text/input.txt`.
 
-- EduFineWEB dataset: The dataset is considerably larger (10BT).
+- EduFineWEB 10BT - The dataset is considerably larger (10BT) https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 
 ## Tokenization
 
-LLMs can only process numerical data, so the first step is to convert the text dataset into a numerical format that the model can understand. This is done through **tokenization**. 
+Transformers operate on integers, not raw text. Tokenization maps text to a sequence of token IDs.
 
-During **tokenization**, each word or character (depending on the tokenizer used) is **encoded** into a **token ID** ranging from 1 to `vocab_size`. For example, if our vocabulary contains 3000 tokens, the token IDs will range from 1 to 3000.
+**Token IDs range:** conventionally 0 … vocab_size-1. Some implementations reserve special IDs (e.g., for padding or BOS/EOS) — align your code and docs on the exact convention you use.
 
-- Using a **Character-Level tokenizer**, as implemented on `custom_tokenizers.py`, the vocabulary size is of 65 tokens.
-- Using the **tiktoken tokenizer** implemented and trained by _tiktoken_ library on a vast amount of internet data, the vocabulary size scales up to 50K, as each token represent a word / sub-word. 
+-** Character-level tokenizer** (custom_tokenizers.py): vocabulary equals the number of unique characters in the corpus (e.g., 65 on Tiny Shakespeare).
 
-Depending on the purpose we will switch de tokenizers in the trainings, although it is important to know that training time increases drastically when `vocab_size` scales up, so for small trainings and testing the scripts it is recommended to use the Character-Level tokenizer.
+-** Subword/BPE tokenizer **(e.g., tiktoken): vocabulary typically in the tens of thousands (e.g., GPT‑2’s tokenizer has 50,257 tokens). Subword tokens compress text better than characters, so sequences are shorter for the same text.
+
+**Trade‑offs**
+
+- Char‑level: **small vocab, longer sequences** → the softmax/output layer is cheap, but attention cost grows with sequence length.
+
+- BPE: **larger vocab, shorter sequences ** → the embedding/output layers are bigger (heavier softmax), but attention sees fewer steps.
+
+In practice, step time depends on both vocab size (embedding + logits projection) and sequence length (attention). For quick functional tests, prefer char‑level; for realistic pretraining, prefer BPE.
+
+**Further reading**: Karpathy’s “Let’s build the GPT Tokenizer” (BPE) video is an excellent primer.
 
 I recommend to follow the tutorial on Byte Pair Encoding [Let's build the GPT Tokenizer](https://www.youtube.com/watch?v=zduSFxRajkE&list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ&index=9) to know more about the tokenization process.
-
-GPT and GPT-2 models are trained on different data. The aim of building GPT was to understand the architecture and how it works, so the dataset used is a small one: the Tiny Shakespeare dataset. The aim of building GPT-2 was to reproduce the architecture and training process of GPT-2, so the dataset used is a larger one: the EduFineWEB of 10B Tokens.
 
 ### Traininig / Validation Splits
 
 After tokenizing the dataset, it is time to split intro train and validation sets.
 
-For example, for the Tiny Shakespeare Dataset, the selected `train_val_split` is `0.9`. 
+- Typical split on Tiny Shakespeare: train_val_split = 0.9 → 90% train, 10% val.
 
-- 90% for Training Split
-- 10% for Validation Split
+- For large corpora with pre‑tokenized shards, keep one or more held‑out shards for validation (e.g., the last shard). Ensure the validation shard(s) are never used for training.
 
-For the EduFineWEB dataset, 1 shard of 100K tokens is used for validation, while the rest is used for training.
+Keep the split logic deterministic and version‑controlled so runs are reproducible across machines.
 
-# Dataset Loading: 
+# Dataset Loading
 
-Later in the training scripts, the dataloaders will handle the loading of the dataset into batches for training and validation. Each batch contains a fixed number of sequences of a given length, extracted from the tokenized text.
+The _**Data Loaders**_ will handle the loading of the dataset into batches from the **tokenized and splitted text**.
 
 Currently in this repository we can find two different techniques for loading the datasets. 
 
-* **DataLoader from `.txt`**: For small size datasetes like **Tiny Shakespeare**, our dataloader tokenizes the text during training / validation time, before generating the batches. For this to work, download the dataset directly to the `data/tiny_shakespeare/text/` folder in a file called 'tinyshakespeare.txt`.
+* **Data Loader from `.txt` file on disk**: For small size datasetes like **Tiny Shakespeare**, the Data Loader tokenizes the text during loading, before generating the batches. 
 
 ```
 class DataLoaderFromTxt:
@@ -164,7 +170,7 @@ class DataLoaderFromTxt:
 ...
 ```
 
-* **Dataloader from tokenized shards**: For big dataset sizes like **EduFineWEB** downloading the the raw text files is not feasible due to their size, so it is better to split it in shards and save the tokenized shards locally. This is done running the script `data/ingest_fineweb.py` once. The training script will later load this shards directly with the Dataloader. EduFineWEB 10BT fits into 100 shards of max 100K each (99 for training, 1 for validation).
+* **Data Loader from pre-tokenized shards on disk**: For big dataset sizes like **EduFineWEB** downloading the the raw text files is not feasible due to their size, so it is better to split it in shards and save the tokenized shards locally. This is done running the script `data/ingest_fineweb.py` once. The training script will later load this shards directly with the Data Loader. EduFineWEB 10BT fits into 100 shards of max 100M each (99 for training, 1 for validation).
 
 
 ```
