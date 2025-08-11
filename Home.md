@@ -2,9 +2,9 @@ Welcome to the playAttention wiki!
 
 # What is playAttention? 
 
-Hi! This is a playground for understanding Attention and Transformers. For years, I felt that no matter how many videos or tutorials I watched, I never fully understood the architecture of Transformers at a low level. This repository is my way of getting hands-on experience by building my first Transformer-based language model. I hope it will be helpful to others who want to explore this fascinating field in the future.
+Hi! This is a playground for understanding **Attention** and **Transformers**. This repository is my way of getting **hands-on experience** by building my first **Transformer-based language models**: **GPT** and **GPT2**. I hope it will be helpful to others who want to explore this fascinating field in the future.
 
-**Disclaimer**: This is an ongoing project—constantly evolving, growing, and being reviewed. As such, there may be mistakes, incomplete sections, or incorrect assumptions. Feedback and corrections are always welcome!
+> **Disclaimer**: This is an ongoing project—constantly evolving, growing, and being reviewed. As such, there may be mistakes, incomplete sections, or incorrect assumptions. Feedback and corrections are always welcome!
 
 # Resources
 
@@ -166,24 +166,63 @@ During **validation**, batches are drawn from the validation split.
 
 ## Embeddings
 
-Once a batch is extracted for a training step, transformations must be applied to convert token IDs into feature vectors usable by the model.
+Once a batch of token IDs is extracted for a training step, transformations must be applied to convert token IDs into feature vectors usable by the model.
 
-The simplest transformation is **one-hot** encoding. However, this approach produces sparse vectors with very high dimensionality, making it **computationally inefficient**.
+The simplest transformation is **one-hot** encoding. However, this approach produces sparse vectors with very high dimensionality, making it **computationally inefficient**: inefficiency comes from both memory (huge vector size) and compute (matrix multiplications with mostly zeros).
 
 Instead, each token ID is projected into a lower-dimensional **embedding space** of size `n_embd`. 
 
 This is done through an Embedding Layer with learnable parameters.
 
-
 <p align="center">
   <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/embedding_process.svg" width="1000">
 </p>
 
-After obtaining token embeddings, an additional **positional encoding** step is applied so that the model can incorporate information about the order of tokens in the sequence, something that pure embeddings alone do not capture.
+Pure embeddings alone do not capture token order. For that reason, an additional **positional encoding** step is applied so that the model can incorporate this information.
+
+The first two layers of the model are declared as:
+
+```
+self.wte = nn.Embedding(config.vocab_size, config.n_embd) # wte: word token embedding - Token ID -> embedding vector
+self.wpe = nn.Embedding(config.seq_size, config.n_embd) # wpe: word position embedding - Position -> embedding vector
+```      
 
 ## MultiHeadAttention
 
-_WIP_
+Self-attention lets each token build a context-aware representation by attending to all other tokens in the sequence.  
+
+### Single Head of Self-Attention  
+Each token is first transformed into three vectors:  
+- **Query (Q):** “What am I looking for?”  
+- **Key (K):** “What do I contain?”  
+- **Value (V):** “What should I contribute if I’m relevant?”  
+
+The steps are:  
+1. **Attention scores:** Compute \( Q K^\top \) — a measure of how much each token attends to every other token.  
+2. **Causal mask:** Prevent a token from attending to future tokens (important in autoregressive models).  
+3. **Softmax normalization:** Convert scores into attention weights.  
+4. **Weighted sum:** Multiply attention weights by \( V \) to produce the updated representation for each token.
+
+---
+
+### Why Multiple Heads?
+A single head can only learn one type of relationship at a time. Multiple heads allow the model to attend to different aspects of the sequence in parallel:  
+- **Head 1:** Syntactic patterns (e.g., subject–verb agreement)  
+- **Head 2:** Semantic associations (e.g., synonyms, related concepts)  
+- **Head 3:** Positional/nearby context  
+- **Head 4+:** Long-range dependencies or rare patterns  
+
+Each head uses its own learnable Q, K, V projections and works in a lower-dimensional subspace of the embedding.  
+
+---
+
+### Putting It Together  
+1. Split the input embeddings into \( h \) smaller sets of dimensions (one per head).  
+2. Apply self-attention independently in each head.  
+3. **Concatenate** the outputs from all heads.  
+4. Apply a final **linear projection** back to the original embedding size \( n_{\text{embd}} \).  
+
+This design lets the model capture richer and more diverse patterns than a single head could manage.
 
 
 <p align="center">
