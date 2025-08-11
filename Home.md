@@ -100,7 +100,7 @@ make
 
 Two main datasets where used:
 
-- **Tiny Shakespeare** - Text file containing the complete works of William Shakespeare, which is available at: `https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt`. Load it to `data/tiny_shakespeare/text/input.txt`.
+- **Tiny Shakespeare** - Text file containing the complete works of William Shakespeare, which is available at: https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt. Load it to `data/tiny_shakespeare/text/input.txt`.
 
 - EduFineWEB 10BT - The dataset is considerably larger (10BT) https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 
@@ -108,116 +108,32 @@ Two main datasets where used:
 
 Transformers operate on integers, not raw text. Tokenization maps text to a sequence of token IDs.
 
-**Token IDs range:** conventionally 0 … vocab_size-1. Some implementations reserve special IDs (e.g., for padding or BOS/EOS) — align your code and docs on the exact convention you use.
-
 - **Character-level tokenizer** (custom_tokenizers.py): vocabulary equals the number of unique characters in the corpus (e.g., 65 on Tiny Shakespeare).
 
 - **Subword/BPE tokenizer** (e.g., tiktoken): vocabulary typically in the tens of thousands (e.g., GPT‑2’s tokenizer has 50,257 tokens). Subword tokens compress text better than characters, so sequences are shorter for the same text.
 
-**Trade‑offs**
+For quick functional tests, prefer char‑level; for realistic pretraining, prefer BPE.
 
-- Char‑level: **small vocab, longer sequences** → the softmax/output layer is cheap, but attention cost grows with sequence length.
-
-- BPE: **larger vocab, shorter sequences** → the embedding/output layers are bigger (heavier softmax), but attention sees fewer steps.
-
-In practice, step time depends on both vocab size (embedding + logits projection) and sequence length (attention). For quick functional tests, prefer char‑level; for realistic pretraining, prefer BPE.
-
-**Further reading**: Karpathy’s “Let’s build the GPT Tokenizer” (BPE) video is an excellent primer.
-
-I recommend to follow the tutorial on Byte Pair Encoding [Let's build the GPT Tokenizer](https://www.youtube.com/watch?v=zduSFxRajkE&list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ&index=9) to know more about the tokenization process.
+**Further reading**: Karpathy’s [Let's build the GPT Tokenizer](https://www.youtube.com/watch?v=zduSFxRajkE&list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ&index=9) video on BPE is an excellent primer.
 
 ### Traininig / Validation Splits
 
 After tokenizing the dataset, it is time to split intro train and validation sets.
 
 - Typical split on Tiny Shakespeare: train_val_split = 0.9 → 90% train, 10% val.
-
-- For large corpora with pre‑tokenized shards, keep one or more held‑out shards for validation (e.g., the last shard). Ensure the validation shard(s) are never used for training.
-
-Keep the split logic deterministic and version‑controlled so runs are reproducible across machines.
+- For large corpora with **pre‑tokenized shards**, keep **one or more held‑out shards for validation** (e.g., the last shard). Ensure the validation shard(s) are never used for training.
 
 # Dataset Loading
 
-The _**Data Loaders**_ will handle the loading of the dataset into batches from the **tokenized and splitted text**.
-
-Currently in this repository we can find two different techniques for loading the datasets. 
-
-* **Data Loader from `.txt` file on disk**: For small size datasetes like **Tiny Shakespeare**, the Data Loader tokenizes the text during loading, before generating the batches. 
-
-```
-class DataLoaderFromTxt:
-    def __init__(self, B:int, T:int, ..., split:Literal['train', 'val']='train'):
-        self.B = B # batch size
-        self.T = T # sequence size
-        self.split = split  # Store split type train / val
-        assert split in {'train','val'}
-
-        # Load TEXT from disk and store them in memory
-        try:
-            with open(DATA_PATH, 'r', encoding='utf-8') as f:
-                text = f.read()
-        except FileNotFoundError:
-            raise FileNotFoundError(f"Data file not found: {DATA_PATH}")
-        
-        # Tokenize text
-        self.tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
-        
-        # Split the data into training and validation sets
-        split_idx = int(config.train_val_ratio * len(self.tokens)) 
-        self.train_tokens = self.tokens[:split_idx] # train split 
-        self.val_tokens = self.tokens[split_idx:] # validation split
-
-...
-```
-
-* **Data Loader from pre-tokenized shards on disk**: For big dataset sizes like **EduFineWEB** downloading the the raw text files is not feasible due to their size, so it is better to split it in shards and save the tokenized shards locally. This is done running the script `data/ingest_fineweb.py` once. The training script will later load this shards directly with the Data Loader. EduFineWEB 10BT fits into 100 shards of max 100M each (99 for training, 1 for validation).
-
-
-```
-class DataLoaderFromTokenShards:
-    def __init__(self, B:int, T:int, ..., split:Literal['train', 'val']='train'):
-        self.B = B # batch size
-        self.T = T # sequence size
-        self.split = split  # Store split type train / val
-        assert split in {'train','val'} 
-
-        # Load shard from disk and use them later to load the files
-        shard_names = os.listdir(DATA_PATH) # Get all shard file names in the root
-        shard_names = [s for s in shard_names if split in s] # Check if 'test' or 'train' is in the shard file name
-        shard_names = sorted(shard_names) # Sort shard names
-        shard_names = [os.path.join(DATA_PATH, s) for s in shard_names] # Create absolute path names for each shard
-        self.shard_names = shard_names
-        
-        assert len(shard_names) > 0, f"No shard files found for split {split}"
-        
-        ...
-        
-        # Reset
-        self.reset()
-        
-        # Vocab size from the tokenizer
-        self.vocab_size = tokenizer.n_vocab
-            
-    def reset(self):
-        """
-        Reset the data loader to the initial state.
-        """
-        self.current_shard = 0
-        self.tokens = torch.tensor(np.load(self.shard_names[self.current_shard]), dtype = torch.long)  # Convert to long tensor
-        self.current_position = self.B * self.T  # state: initialize current position 
-... 
-```
-
+The _**Data Loaders**_ will handle the loading of the dataset into batches from the **tokenized and splitted text**, either from raw text and from pre-tokenized shards.
 
 ### Batch Generation
 
-Once the content is loaded in as tokens, the batch extraction can occur.
+The batch generation process begins after tokenizing the text and splitting it into train and validation sets. (*)
 
 For each split (train / val), batches of sequences are extracted to create **input-target pairs** (i.e., the input to the transformer and its target output to predict). One  batch will be used in each training step and the sequences in each batch will be processed in parallel.
 
-The batch generation process begins after tokenizing the text and splitting it into train and validation sets. (*)
-
-Once the text split is tokenized, random sequences are sampled to generate `xb` (input) and `yb` (target) batches.
+Random sequences are sampled to generate `xb` (input) and `yb` (target) batches.
 
 - The **number of sequences in the batch** set by `batch_size`.
 - The **number of tokens in each sequences** set by `seq_size`.
