@@ -36,9 +36,9 @@ This is a list of videos, tutorials, and posts that have helped me throughout my
 
 The code repository includes the implementation of both GPT and GPT-2 models, as well as the training scripts. The code is organized into several folders:
 
-- **```models/``` folder**: Scritps ```model_GPT.py``` and ```model_GPT2.py``` contain the full architecture of the DIY-GPT models. It was built by following Karpathy's tutorials step by step, though you'll notice some differences in variable names, comments, refactoring, etc. I adapted it to what felt most intuitive for me—feel free to modify or build your own version as well.
+- **```models/```**: scritps ```model_GPT.py``` and ```model_GPT2.py``` contain the full architecture of the DIY-GPT models. It was built by following Karpathy's tutorials step by step, though you'll notice some differences in variable names, comments, refactoring, etc. I adapted it to what felt most intuitive for me—feel free to modify or build your own version as well.
 
--  **```train/``` folder**: Scritps ```train_GPT.py``` and ```train_GPT2.py``` load the configuration and the GPT models and launches the training loop. After training, an example of text generation will be executed, and a log files detailing the training process will be saved in the ```logs/``` folder. For example, you can find the train / val loss plot that is generated during training:
+-  **```train/```**: scritps ```train_GPT.py``` and ```train_GPT2.py``` load the configuration and the GPT models and launches the training loop. After training, an example of text generation will be executed, and a log files detailing the training process will be saved in the **```results/```** folder. For example, you can find the train / val loss plot that is generated during training:
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/logs/GPT_training_20250722_1758_cuda:0/losses.png"  width="750">
