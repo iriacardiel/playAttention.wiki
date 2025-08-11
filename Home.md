@@ -100,56 +100,69 @@ make
 
 ### Datasets
 
-Two main datasets where used:
+Two primary datasets are used in this project:
 
-- **[Tiny Shakespeare](https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt)** - Text file containing the complete works of William Shakespeare. Load it to `data/tiny_shakespeare/text/input.txt`. Used only to **test** the **GPT **architecture.
+- **[Tiny Shakespeare](https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt)** - A text file containing the complete works of William Shakespeare. Save it to `data/tiny_shakespeare/text/input.txt`. This dataset is only used for testing the GPT architecture, not big enough to train realistic models. It was used in Karpathys first GPT implementation tutorial.
 
-- **[EduFineWEB](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu)** 10BT - Used to train **GPT2**. It is very large, do not attempt to download it directly into .txt files. Use `ingest_fineweb.py` instead, to load it into 100 pre-tokenized shards.
+- **[EduFineWEB](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu)** 10BT - Used to train **GPT2**. This dataset is extremely large; **do not attempt to download it as raw `.txt` files**. Instead, use the `**ingest_fineweb.py**` script to download and store it as 100 **pre-tokenized shards** for efficient loading.
 
 ### Tokenization
 
-Transformers operate on integers, not raw text. Tokenization maps text to a sequence of token IDs.
+Transformers operate on **integer token IDs**, not raw text. Tokenization maps text to a sequence of token IDs.
 
-- **Character-level tokenizer** (custom_tokenizers.py): vocabulary equals the number of unique characters in the corpus (e.g., 65 on Tiny Shakespeare).
+- **Character-level tokenizer** (`custom_tokenizers.py`): vocabulary equals the number of unique characters in the corpus (e.g., 65 on Tiny Shakespeare). Useful for quick experiments and architecture validation.
 
-- **Subword/BPE tokenizer** (e.g., tiktoken): vocabulary typically in the tens of thousands (e.g., GPT‑2’s tokenizer has 50,257 tokens). Subword tokens compress text better than characters, so sequences are shorter for the same text.
+- **Subword/BPE tokenizer** (e.g., tiktoken): The vocabulary size is typically in the tens of thousands (e.g., GPT-2’s tokenizer has 50,257 tokens). Subword tokenization compresses text **more efficiently** than character-level tokenization, producing shorter sequences for the same text length.
 
-For quick functional **tests**, prefer **char‑level**; for **realistic **pretraining, prefer **BPE**.
+**Guideline**:
 
-**Further reading**: Karpathy’s [Let's build the GPT Tokenizer](https://www.youtube.com/watch?v=zduSFxRajkE&list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ&index=9) video on BPE is an excellent primer.
+- For fast **functional pretraining tests **→ use character-level tokenization.
+- For **realistic pretraining **→ use BPE tokenization.
+
+**Further reading**: Karpathy’s [Let's build the GPT Tokenizer](https://www.youtube.com/watch?v=zduSFxRajkE&list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ&index=9) video on BPE is an excellent introduction to BPE.
 
 ### Traininig / Validation Splits
 
-After tokenizing the dataset, it is time to split intro train and validation sets.
+After tokenization, the dataset is split into training and validation subsets.
 
-- Typical split on Tiny Shakespeare: train_val_split = 0.9 → 90% train, 10% val.
-- For large corpora with **pre‑tokenized shards** like EduFineWEB, keep **one or more held‑out shards for validation** (e.g., the last shard). Ensure the validation shard(s) are never used for training.
+- Small corpora like Tiny Shakespeare: `train_val_split = 0.9` → 90% train, 10% val.
+- Large corpora like EduFineWEB: **pre‑tokenized shards** , keep **one or more held‑out shards for validation** (e.g., the last shard). Ensure the validation shard(s) are never used for training.
 
 ### DataLoaders
 
-The _**DataLoaders**_ will handle the loading of the dataset into batches from the **tokenized and splitted text**, either from raw text and from pre-tokenized shards. You can find the implementations in the training scripts.
+**DataLoaders** handle the conversion of **tokenized text into batches** for training and validation.
+They support both:
+
+- Loading from **raw text** (tokenized at runtime).
+- Loading from **pre-tokenized shards** (faster and memory-efficient for large datasets).
+
+The relevant DataLoader implementations are located in the training scripts.
 
 ### Batch Generation
 
-The batch generation process begins after tokenizing the text and splitting it into train and validation sets.
+Once the dataset is tokenized and split:
 
-For each split (train / val), batches of sequences are extracted to create **input-target pairs** (i.e., the input to the transformer and its target output to predict). One  batch will be used in each training step and the sequences in each batch will be processed in parallel.
+1. For each split (train/validation), batches of token sequences are sampled.
+2. Each sequence is paired with its shifted version to form input–target pairs:
+- xb → input tokens to the transformer.
+- yb → target tokens (the expected next token for each position).
+3. A batch contains multiple such sequences, processed in parallel.
 
-Random(*) sequences are sampled to generate `xb` (input) and `yb` (target) batches.
+Batch parameters:
 
-- The **number of sequences in the batch** set by `batch_size`.
-- The **number of tokens in each sequences** set by `seq_size`.
+- batch_size → number of sequences per batch.
+- seq_size → number of tokens in each sequence.
 
-Each batch includes multiple input/output sequence pairs, as illustrated below:
+**Example illustration:**
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/batch_generation.svg" width="750">
 </p>
 
-At each training step, a random batch is extracted from the training split.
-During validation, batches are drawn from the validation split.
+During **training**, a random batch is drawn from the training split at each step.
+During **validation**, batches are drawn from the validation split.
 
-(*) The DPO (Data Parallelism Optimization) technique ensures efficient training by avoiding batch overlap between processes, but it does not randomize the batches. This is something to keep in mind when training with multiple GPUs.
+> Note: When training on multiple GPUs, Data Parallelism ensures that each process receives unique, non-overlapping batches for efficiency. However, this does not randomize the batches across processes. Keep this in mind for reproducibility and shuffling strategies.
 
 ## Embeddings
 
