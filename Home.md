@@ -96,7 +96,9 @@ make
 
 # Architecture step by step:
 
-## Datasets
+## Data Loading
+
+### Datasets
 
 Two main datasets where used:
 
@@ -104,7 +106,7 @@ Two main datasets where used:
 
 - EduFineWEB 10BT - The dataset is considerably larger (10BT) https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
 
-## Tokenization
+### Tokenization
 
 Transformers operate on integers, not raw text. Tokenization maps text to a sequence of token IDs.
 
@@ -123,9 +125,9 @@ After tokenizing the dataset, it is time to split intro train and validation set
 - Typical split on Tiny Shakespeare: train_val_split = 0.9 → 90% train, 10% val.
 - For large corpora with **pre‑tokenized shards**, keep **one or more held‑out shards for validation** (e.g., the last shard). Ensure the validation shard(s) are never used for training.
 
-# Dataset Loading
+### DataLoaders
 
-The _**Data Loaders**_ will handle the loading of the dataset into batches from the **tokenized and splitted text**, either from raw text and from pre-tokenized shards.
+The _**DataLoaders**_ will handle the loading of the dataset into batches from the **tokenized and splitted text**, either from raw text and from pre-tokenized shards. You can find the implementations in the train scripts.
 
 ### Batch Generation
 
