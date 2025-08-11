@@ -176,7 +176,7 @@ This is done through an Embedding Layer with learnable parameters.
 
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/embedding_process.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/embedding_process.svg" width="1000">
 </p>
 
 After obtaining token embeddings, an additional **positional encoding** step is applied so that the model can incorporate information about the order of tokens in the sequence, something that pure embeddings alone do not capture.
