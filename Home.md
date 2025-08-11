@@ -95,8 +95,15 @@ make
 ```
 
 # Architecture step by step:
+## Datasets
 
-## Dataset Preparation and Tokenization
+During the creation of this repository, two main datasets where used:
+
+- Tiny Shakespeare dataset: The dataset is a small text file containing the complete works of William Shakespeare, which is available at: `https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt`. 
+
+- EduFineWEB dataset: The dataset is considerably larger (10BT).
+
+## Tokenization
 
 LLMs can only process numerical data, so the first step is to convert the text dataset into a numerical format that the model can understand. This is done through **tokenization**. 
 
@@ -111,15 +118,39 @@ I recommend to follow the tutorial on Byte Pair Encoding [Let's build the GPT To
 
 GPT and GPT-2 models are trained on different data. The aim of building GPT was to understand the architecture and how it works, so the dataset used is a small one: the Tiny Shakespeare dataset. The aim of building GPT-2 was to reproduce the architecture and training process of GPT-2, so the dataset used is a larger one: the EduFineWEB of 10B Tokens.
 
-Both datasets are available in the `data/` folder, as well as one ingestion script for each dataset:
+# Dataset Loading: 
 
-- Tiny Shakespeare dataset: The dataset is a small text file containing the complete works of William Shakespeare, which is available at:
+Later in the training scripts, the dataloaders will handle the loading of the dataset into batches for training and validation. Each batch contains a fixed number of sequences of a given length, extracted from the tokenized text.
 
-> `https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt`
+Currently in this repository we can find two different techniques for loading the datasets. 
 
-It can be directly stored as .txt file in the `data/` folder. Although a shard version of the dataset is also available in the `data/` folder, it is not necessary to use it for training, as the entire dataset can be loaded into memory without issues.
+For small size datasetes like Tiny Shakespeare, our dataloader tokenizes the text during training / validation time, before generating the batches. 
 
-- EduFineWEB dataset: The dataset is considerably larger. Downloading it as raw text file is not feasible due to its size, so you can find a preprocess script in the `data/` folder that will download the dataset and tokenize it by shards of 100K tokens each. The script will also save the tokenized dataset in the `data/` folder.
+`class DataLoaderFromTxt:
+    def __init__(self, B:int, T:int, process_rank:int=0, num_processes:int=1, split:Literal['train', 'val']='train'):
+        self.B = B # batch size
+        self.T = T # sequence size
+        self.split = split  # Store split type train / val
+        assert split in {'train','val'}
+
+        # Load TEXT from disk and store them in memory
+        try:
+            with open(DATA_PATH, 'r', encoding='utf-8') as f:
+                text = f.read()
+        except FileNotFoundError:
+            raise FileNotFoundError(f"Data file not found: {DATA_PATH}")
+        
+        # Tokenize text
+        self.tokens = torch.tensor(tokenizer.encode(text), dtype=torch.long)
+        
+        # Split the data into training and validation sets
+        split_idx = int(config.train_val_ratio * len(self.tokens)) 
+        self.train_tokens = self.tokens[:split_idx] # train split 
+        self.val_tokens = self.tokens[split_idx:] # validation split
+`
+
+Downloading it as raw text file is not feasible due to its size, so it is better to split it in shards and save the tokenized shards locally. The training script will later load this shards directly, avoiding to tokenize during laoding. , so you can find a preprocess The dataset fits into 100 shards of max 100K each (99 for training, 1 for validation)
+
 
 Later in the training scripts, the dataloaders will handle the loading of the dataset into batches for training and validation.
 
