@@ -102,9 +102,9 @@ make
 
 Two main datasets where used:
 
-- **Tiny Shakespeare** - Text file containing the complete works of William Shakespeare, which is available at: https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt. Load it to `data/tiny_shakespeare/text/input.txt`.
+- **[Tiny Shakespeare](https://raw.githubusercontent.com/karpathy/char-rnn/master/data/tinyshakespeare/input.txt)** - Text file containing the complete works of William Shakespeare. Load it to `data/tiny_shakespeare/text/input.txt`. Used only to **test** the **GPT **architecture.
 
-- EduFineWEB 10BT - The dataset is considerably larger (10BT) https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+- **[EduFineWEB](https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu)** 10BT - Used to train **GPT2**. It is very large, do not attempt to download it directly into .txt files. Use `ingest_fineweb.py` instead, to load it into 100 pre-tokenized shards.
 
 ### Tokenization
 
@@ -114,7 +114,7 @@ Transformers operate on integers, not raw text. Tokenization maps text to a sequ
 
 - **Subword/BPE tokenizer** (e.g., tiktoken): vocabulary typically in the tens of thousands (e.g., GPT‑2’s tokenizer has 50,257 tokens). Subword tokens compress text better than characters, so sequences are shorter for the same text.
 
-For quick functional tests, prefer char‑level; for realistic pretraining, prefer BPE.
+For quick functional **tests**, prefer **char‑level**; for **realistic **pretraining, prefer **BPE**.
 
 **Further reading**: Karpathy’s [Let's build the GPT Tokenizer](https://www.youtube.com/watch?v=zduSFxRajkE&list=PLAqhIrjkxbuWI23v9cThsA9GvCAUhRvKZ&index=9) video on BPE is an excellent primer.
 
@@ -123,19 +123,19 @@ For quick functional tests, prefer char‑level; for realistic pretraining, pref
 After tokenizing the dataset, it is time to split intro train and validation sets.
 
 - Typical split on Tiny Shakespeare: train_val_split = 0.9 → 90% train, 10% val.
-- For large corpora with **pre‑tokenized shards**, keep **one or more held‑out shards for validation** (e.g., the last shard). Ensure the validation shard(s) are never used for training.
+- For large corpora with **pre‑tokenized shards** like EduFineWEB, keep **one or more held‑out shards for validation** (e.g., the last shard). Ensure the validation shard(s) are never used for training.
 
 ### DataLoaders
 
-The _**DataLoaders**_ will handle the loading of the dataset into batches from the **tokenized and splitted text**, either from raw text and from pre-tokenized shards. You can find the implementations in the train scripts.
+The _**DataLoaders**_ will handle the loading of the dataset into batches from the **tokenized and splitted text**, either from raw text and from pre-tokenized shards. You can find the implementations in the training scripts.
 
 ### Batch Generation
 
-The batch generation process begins after tokenizing the text and splitting it into train and validation sets. (*)
+The batch generation process begins after tokenizing the text and splitting it into train and validation sets.
 
 For each split (train / val), batches of sequences are extracted to create **input-target pairs** (i.e., the input to the transformer and its target output to predict). One  batch will be used in each training step and the sequences in each batch will be processed in parallel.
 
-Random sequences are sampled to generate `xb` (input) and `yb` (target) batches.
+Random(*) sequences are sampled to generate `xb` (input) and `yb` (target) batches.
 
 - The **number of sequences in the batch** set by `batch_size`.
 - The **number of tokens in each sequences** set by `seq_size`.
