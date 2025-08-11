@@ -29,7 +29,7 @@ This is a list of videos, tutorials, and posts that have helped me throughout my
 # Transformer Architecture (Decoder Only)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/main/media/transformers.svg" width="750">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/transformers.svg" width="750">
 </p>
 
 # The code repository
