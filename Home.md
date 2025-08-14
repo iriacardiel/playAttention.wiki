@@ -480,7 +480,9 @@ class TransformerBlock(nn.Module):
 </p>
 
 ```python
-self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)     
+self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
+     
+...
 
 # Linear layer to project the embeddings to the vocabulary size
 logits = self.lm_head(x) # (B,T,vocab_size)
