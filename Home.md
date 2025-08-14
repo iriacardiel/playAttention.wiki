@@ -210,10 +210,11 @@ This design lets the model capture richer and more diverse patterns than a singl
 </p>
 
 
-Implenetation of MultiHeadAttention class in `model_gpt.py`
+### Implenetation of MultiHeadAttention class in `model_gpt.py`
 
 ```python
 class AttentionHead(nn.Module):
+
     def __init__(self, config: ModelConfig):
         super().__init__()
         head_size = config.n_embd // config.n_head # head_size is a divisor of n_embd, the embedding dimension
@@ -262,6 +263,7 @@ class AttentionHead(nn.Module):
         return out
 
 class MultiHeadAttention(nn.Module):
+
     def __init__(self, config: ModelConfig):
         super().__init__()
         self.config = config
@@ -294,11 +296,65 @@ class MultiHeadAttention(nn.Module):
         return out
 
 ```
+### Implenetation of MultiHeadAttention class in `model_gpt2.py`
+
+#### Optimized implementation 
+
+Same algorithm as the original GPT, but more efficient. Number of heads works as a new batch dimension. Optimized for training on GPUs, where we can use the efficient matrix multiplication operations. Mathematically equivalent to implementing each Head separately and concatenating.
+
+```python
+
+class MultiHeadAttention(nn.Module):
+    
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        self.config = config
+        assert config.n_embd % config.n_head == 0, "Embedding dimension must be divisible by number of heads"
+        
+        # Multiple attention heads operating in parallel: key, query, value projections for all heads, but in a batch
+        self.c_attn = nn.Linear(config.n_embd, 3 * config.n_embd) # 3 because we have query, key, and value. This replaces the three linear layers for each Q,K,V
 
 
-### Flash Attention (only implemented in `model_gpt2.py`)
+        # Project concatenated heads back to embedding dimension
+        self.c_proj = nn.Linear(config.n_embd, config.n_embd)
+        self.c_proj.CUSTOM_SCALE_INIT = 1 # New! Custom initialization scale to control standard deviation growth inside the residual stream: 1:18:00 https://www.youtube.com/watch?v=l8pRSuU81PU&t=123s
+
+        # not really a bias, more of a mask, but following the OpenAI/HF naming though, necessary only for the non-flash attention
+        if not self.config.flash_attention:
+            self.register_buffer("bias", torch.tril(torch.ones(config.seq_size, config.seq_size)).view(1, 1, config.seq_size, config.seq_size))
+
+    def forward(self, x):
+
+        B,T,C = x.size() # batch size, sequence length, embedding dimensionallity (n_embd)
+        # calculate query, key, value for all heads in a batch and move head forward to be the batch dimnension
+        # nh is "number of heads", hs is "head size", and C (number of channels) is nh *hs = n_embd
+        # e.g. in GPT-2, n_embd = 768, n_head = 12, so hs = 64
+        qkv = self.c_attn(x) # this is a linear layer that takes the input x and projects it to 3 * n_embd
+        q, k, v = qkv.split(self.config.n_embd, dim = 2) # split the output into three parts: query, key, value
+        k = k.view(B, T, self.config.n_head, C // self.config.n_head).transpose(1, 2) # reshape k to (B, n_head, T, hs)
+        q = q.view(B, T, self.config.n_head, C // self.config.n_head).transpose(1, 2) # reshape q to (B, n_head, T, hs)
+        v = v.view(B, T, self.config.n_head, C // self.config.n_head).transpose(1, 2) # reshape v to (B, n_head, T, hs)
+
+        if self.config.flash_attention: # New! Use Flash Attention for faster training: https://arxiv.org/abs/2205.14135
+            y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
+        else:
+            # attention (materializes the large (T,T) matrix for all the queries and keys)
+            att = (q@k.transpose(-2, -1)) * (1.0 / math.sqrt(k.size(-1))) # (B, n_head, T, T)
+            att = att.masked_fill(self.bias[:,:,:T,:T] == 0, float('-inf'))
+            att = F.softmax(att, dim=-1)
+            y = att @ v # (B, n_head, T, hs)
+            
+        y = y.transpose(1, 2).contiguous().view(B, T, C) # re-assemble  all head outputs side by side 
+        # output projection
+        y = self.c_proj(y) # (B, T, C)
+        
+        return y 
+```
+
+#### Flash Attention 
 
 The `Flash Attention` is a new feature that allows for faster training of the model by optimizing the attention mechanism. It is implemented in the `MultiHeadAttention` class in `model_gpt2.py`.
+
 
 To enable Flash Attention, set the `FLASH_ATTENTION` variable to `True` in the `model_gpt2.py` file. This will use the optimized attention mechanism during training.
 
