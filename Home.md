@@ -58,33 +58,13 @@ python -m venv venv
 source venv/bin/activate && pip install -r requirements.txt
 ```
 
-> **Training** GPT / GPT2
+> **Training** GPT / GPT2 with **DDP** (supports single process):
 
-```
-python train_GPT.py 
-```
-
-```
-python train_GPT2.py 
-```
-
-> **Training** GPT / GPT2 with **DDP**:
-
-```
+```python
 torchrun --standalone --nproc_per_node=1 train/train_GPT2.py
 ```
 
-```
-torchrun --standalone --nproc_per_node=1 train/train_GPT.py
-```
-
-> **Training** GPT / GPT2 with **DDP**:
-
-```
-torchrun --standalone --nproc_per_node=1 train/train_GPT2.py
-```
-
-```
+```python
 torchrun --standalone --nproc_per_node=1 train/train_GPT.py
 ```
 
@@ -182,7 +162,7 @@ Pure embeddings alone do not capture token order. For that reason, an additional
 
 The first two layers of the model are declared as:
 
-```
+```python
 self.wte = nn.Embedding(config.vocab_size, config.n_embd) # wte: word token embedding - Token ID -> embedding vector
 self.wpe = nn.Embedding(config.seq_size, config.n_embd) # wpe: word position embedding - Position -> embedding vector
 ```      
@@ -228,6 +208,93 @@ This design lets the model capture richer and more diverse patterns than a singl
 <p align="center">
   <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/attention.svg">
 </p>
+
+
+Implenetation of MultiHeadAttention class in `model_gpt.py`
+
+```python
+class AttentionHead(nn.Module):
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        head_size = config.n_embd // config.n_head # head_size is a divisor of n_embd, the embedding dimension
+
+        # Linear transformations for Q, K, V (no bias needed)
+        self.key = nn.Linear(config.n_embd, head_size, bias=False) 
+        self.query = nn.Linear(config.n_embd, head_size, bias=False) 
+        self.value = nn.Linear(config.n_embd, head_size, bias=False)
+        
+        # Causal mask: lower triangular matrix prevents looking at future tokens
+        self.register_buffer('causal_mask', torch.tril(torch.ones(config.seq_size, config.seq_size)))
+        
+        # Dropout layer for regularization 
+        self.dropout = nn.Dropout(config.dropout) 
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        
+        B,T,C = x.shape # B: batch size, T: sequence length, C: head size
+        
+        # Compute Q, K, V projections
+        k = self.key(x) # (B,T,C)
+        q = self.query(x) # (B,T,C)
+        v = self.value(x) # (B,T,C)
+
+        # Compute attention scores ("affinities") between query and key vectors
+        scores = q @ k.transpose(-2,-1) # (B,T,C) @ (B, C, T) --> (B,T,T) # dot product between query and key vectors
+        
+        # Scale by sqrt(head_size) to prevent large values that cause vanishing gradients
+        scores = scores * C ** -0.5 # Scale the scores by the square root of the embedding dimension to prevent large values that can lead to numerical instability
+        
+        # Apply causal masking (set future positions to -inf). only for decoder self-attention, which needs to be autoregressive
+        scores = scores.masked_fill(
+            self.causal_mask[:T,:T] == 0, 
+            float('-inf')
+        )
+        
+        # Attention scores are normalized to probabilities
+        attention_weights = torch.functional.F.softmax(scores, dim=-1)
+        
+        # Dropout for regularization
+        attention_weights = self.dropout(attention_weights)
+
+        # Apply attention to values: weighted sum of the value vectors
+        out = attention_weights @ v  # (B,T,T) @ (B,T,C) --> (B,T,C)
+        
+        return out
+
+class MultiHeadAttention(nn.Module):
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        self.config = config
+        assert config.n_embd % config.n_head == 0, "Embedding dimension must be divisible by number of heads"
+        
+        # Multiple attention heads operating in parallel
+
+        self.heads = nn.ModuleList([
+            AttentionHead(config)
+            for _ in range(config.n_head)
+        ])
+
+        # Project concatenated heads back to embedding dimension
+        self.c_proj = nn.Linear(config.n_embd, config.n_embd)
+        
+        # Dropout layer for regularization
+        self.dropout = nn.Dropout(config.dropout) 
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        # Run all heads in parallel and concatenate outputs
+        head_outputs = [h(x) for h in self.heads] # List of outputs from each head, each of shape (B,T,C)
+        out = torch.cat(head_outputs, dim=-1) # (B, T, n_embd)
+        
+        # Project back to embedding dimension
+        out = self.c_proj(out) 
+
+        # Apply dropout for regularization
+        out = self.dropout(out) 
+        
+        return out
+
+```
+
 
 ### Flash Attention (only implemented in `model_gpt2.py`)
 
