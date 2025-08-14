@@ -136,7 +136,7 @@ Batch parameters:
 **Example illustration:**
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/batch_generation.svg">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/batch_generation.png">
 </p>
 
 During **training**, a random batch is drawn from the training split at each step.
@@ -155,7 +155,7 @@ Instead, each token ID is projected into a lower-dimensional **embedding space**
 This is done through an Embedding Layer with learnable parameters.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/embedding_process.svg">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/embedding_process.png">
 </p>
 
 Pure embeddings alone do not capture token order. For that reason, an additional **positional encoding** step is applied so that the model can incorporate this information.
@@ -206,7 +206,7 @@ This design lets the model capture richer and more diverse patterns than a singl
 
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/attention.svg">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/attention.png">
 </p>
 
 
@@ -353,41 +353,86 @@ class MultiHeadAttention(nn.Module):
 
 #### Flash Attention 
 
-The `Flash Attention` is a new feature that allows for faster training of the model by optimizing the attention mechanism. It is implemented in the `MultiHeadAttention` class in `model_gpt2.py`.
-
-
-To enable Flash Attention, set the `FLASH_ATTENTION` variable to `True` in the `model_gpt2.py` file. This will use the optimized attention mechanism during training.
-
-```python
-FLASH_ATTENTION = True # New! Use Flash Attention for faster training: https://arxiv.org/abs/2205.14135
-```
-
-### How it works?
 Flash Attention is a memory-efficient attention mechanism that reduces the memory footprint and computational cost of the attention operation. It achieves this by using a more efficient algorithm for computing the attention scores and applying them to the value vectors.
 
-### Example Usage
-In the `MultiHeadAttention` class, the attention mechanism is implemented as follows:
+## Feed Forward - Position-wise feedforward network.
 
-```python
-if FLASH_ATTENTION:
-    y = F.scaled_dot_product_attention(q, k, v, is_causal=True)
-else:
-    # standard attention mechanism ...
-```
-## Feed Forward 
+After attention has gathered information from different positions, a feed-forward network processes this information for each position independently. It's a simple MLP that:
+    
+1. Expands the representation to a larger dimension (4x is standard)
+2. Applies non-linear activation (ReLU in GPT, GeLU in GPT2)
+3. Projects back to the original dimension
+    
+This allows the model to perform complex computations on the attention output and introduces non-linearity that's crucial for learning complex patterns.
 
-_WIP_
+### Implenetation of FeedForward module in `model_gpt.py`
+
+Architecture: Linear -> ReLU -> Linear
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/feedforward.svg">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/feedforward_relu.png">
 </p>
+
+```python
+class FeedForward(nn.Module):
+   
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        
+        hidden_size = 4 * config.n_embd                      # Standard transformer uses 4x expansion
+        self.c_fc = nn.Linear(config.n_embd, hidden_size)    # Linear layer to expand to larger dimension
+        self.relu = nn.ReLU()                                # Activation function (ReLU)
+        self.c_proj = nn.Linear(hidden_size, config.n_embd)  # Linear layer to project back to embedding dimension
+        self.dropout = nn.Dropout(config.dropout)            # Dropout for regularization
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        
+        x = self.c_fc(x)
+        x = self.relu(x)
+        x = self.c_proj(x)
+        x = self.dropout(x)
+        
+        return x
+```
+
+### Implenetation of FeedForward module in `model_gpt2.py`
+
+Architecture: Linear -> GeLU -> Linear
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/feedforward_gelu.png">
+</p>
+
+
+```python
+class FeedForward(nn.Module):
+   
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        
+        hidden_size = 4 * config.n_embd                      # Standard transformer uses 4x expansion
+        self.c_fc = nn.Linear(config.n_embd, hidden_size)    # Linear layer to expand to larger dimension
+        self.relu = nn.ReLU()                                # Activation function (ReLU)
+        self.c_proj = nn.Linear(hidden_size, config.n_embd)  # Linear layer to project back to embedding dimension
+        self.dropout = nn.Dropout(config.dropout)            # Dropout for regularization
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        
+        x = self.c_fc(x)
+        x = self.relu(x)
+        x = self.c_proj(x)
+        x = self.dropout(x)
+        
+        return x
+```
+
+**Why GeLU?** --> [ReLU vs. GeLU](https://medium.com/better-ml/relu-vs-gelu-d322422f5147)
 
 ## LLM Head
 
-_WIP_
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/llm_head.svg">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/llm_head.png">
 </p>
 
 
@@ -484,8 +529,6 @@ with torch.autocast(device_type=compute_device, dtype=torch.bfloat16 if compute_
 ```
 
 As you can see, the `torch.autocast` context manager is used to wrap the forward pass of the model. This allows PyTorch to automatically handle the precision of the operations, optimizing performance while maintaining accuracy. 
-
-
 
 ## Torch Compile (only implemented in `training-gpt2.py`)
 
