@@ -479,33 +479,63 @@ class TransformerBlock(nn.Module):
   <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/llm_head.png">
 </p>
 
+**1. Projection from hidden states to vocabulary**
+
+- Input: `x` has shape `(B, T, n_embd)`.
+- lm_head maps embeddings to logits over the vocabulary.
+- Output: `(B, T, vocab_size)`.
+
 ```python
 self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)
-     
 ...
 
 # Linear layer to project the embeddings to the vocabulary size
 logits = self.lm_head(x) # (B,T,vocab_size)
+```
 
-...
+**2. Focus on the last type step**
 
-# Focus on the last time step (next token prediction)
+```python
 logits = logits[:, -1, :] # (B, vocab_size) 
+```
+- Only the **last token's prediction** is needed for next token generation.
 
-# Convert to probabilities
+**3. Convert logits to probabilities**
+```python
 probs = F.softmax(logits, dim = 1) # (B, vocab_size)
+```
+- Converts tokens to a **probability distribution**.
 
-# Sample next token
+**4. Restrict to top-k candidates**
+```python
 topk_probs, topk_indices = torch.topk(probs, 50, dim=-1)  # Get top 50 probabilities and indices
-ix = torch.multinomial(topk_probs, num_samples=1, generator=sample_rgn)  # Select a token from the top 50 probabilities (B, 1)
-idx_next = torch.gather(topk_indices, -1, ix) # Gather the corresponding token indices based on the sampled probabilities
+```
+- Keeps only the **top 50** most probable tokens.
+- Shapes:
+    - topk_probs: `(B,50)`
+    - topk_indices: `(B, 50)`
 
-                
-# Append to sequence
-idx = torch.cat((idx, idx_next), dim = 1) # (B, T+1)
+**5. Sample from the top-k**
 
+```python
+ix = torch.multinomial(topk_probs, num_samples=1, generator=sample_rgn)  
 
 ```
+- Randomly selects **one** token index (relative to top-k list) based on probabilities. Shape `(B,1)`.
+
+**6. Map to actual vocabulary index**
+
+```python
+idx_next = torch.gather(topk_indices, -1, ix) # Gather the corresponding token indices based on the sampled probabilities
+```
+- Converts the sampled position to the real **vocabulary ID**.
+
+**7. Append token to sequence**
+
+```python   
+idx = torch.cat((idx, idx_next), dim = 1) # (B, T+1)
+```
+- **Adds** the **predicted** token to the **existing sequence** for the next iteration.
 
 # GPU Use
 
