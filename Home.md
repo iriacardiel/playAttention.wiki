@@ -29,7 +29,7 @@ This is a list of videos, tutorials, and posts that have helped me throughout my
 # Transformer Architecture (Decoder Only)
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/transformers.svg">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/transformers.png">
 </p>
 
 # The code repository
@@ -536,6 +536,360 @@ idx_next = torch.gather(topk_indices, -1, ix) # Gather the corresponding token i
 idx = torch.cat((idx, idx_next), dim = 1) # (B, T+1)
 ```
 - **Adds** the **predicted** token to the **existing sequence** for the next iteration.
+
+
+# Final Model
+
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/transformers_schema.png">
+</p>
+
+```python
+class GPTModel(nn.Module):
+    """
+    GPT Language Model.
+    
+    Architecture Overview:
+    =====================
+    
+    1. Token Embedding: Converts token IDs to dense vectors
+    2. Positional Embedding: Adds position information to each token
+    3. Transformer Blocks: Stack of attention + feed-forward layers
+    4. Layer Normalization: Final normalization before output
+    5. Language Modeling Head: Projects to vocabulary size for next-token prediction
+    
+    Key Concepts:
+    - Autoregressive: Predicts next token based on previous tokens
+    - Causal: Cannot look at future tokens during training
+    - Transformer: Uses attention mechanism for token interactions
+    """
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        
+        self.config = config
+        
+        self.wte = nn.Embedding(config.vocab_size, config.n_embd) # Token ID -> embedding vector
+        self.wpe = nn.Embedding(config.seq_size, config.n_embd) # Position -> embedding vector
+       
+        self.transformer_blocks = nn.Sequential(*[
+            TransformerBlock(config) 
+            for _ in range(config.n_layer)
+        ]) # Stack of n_layer transformer blocks
+        
+        self.ln_f = nn.LayerNorm(config.n_embd)                                         # Final normalization 
+        
+        self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)                   # Project to vocabulary 
+        
+        # New! Init params
+        #self.apply(self._init_weights) # 1:15:00 at Karpathy's video: https://www.youtube.com/watch?v=l8pRSuU81PU&t=2383s
+ 
+    # New! Init params    
+    def _init_weights(self, module):
+        """Initialize weights of the model."""
+        raise NotImplementedError("Weight initialization is not implemented yet for GPT.")
+
+    def forward(self, idx: torch.Tensor, targets: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+        """
+        Forward pass through the model.
+        
+        Args:
+            idx: Input token indices, shape (batch_size, sequence_length)
+            targets: Target token indices for loss calculation, shape (batch_size, sequence_length)
+        
+        Returns:
+            logits: Predicted token probabilities, shape (batch_size, sequence_length, vocab_size)
+            loss: Cross-entropy loss if targets provided, None otherwise
+        """
+        
+        B,T = idx.shape # B: batch size, T: sequence length
+        assert T <= self.config.seq_size, f"Cannot forward sequence of length {T}, block size is only {self.config.seq_size}"
+        
+        # Create embeddings for the input tokens and add positional embeddings
+        pos = torch.arange(0, T, dtype=torch.long, device=idx.device) # position indices
+        pos_emb = self.wpe(pos) # position embeddings (T, n_embd)
+        tok_emb = self.wte(idx) # token embeddings (B,T, n_embd)
+
+        x = tok_emb + pos_emb # (B, T, n_embd)
+        
+        # Pass through the transformer blocks
+        x = self.transformer_blocks(x) # (B, T, n_embd)
+        
+        # Final layer normalization
+        x = self.ln_f(x) # (B,T,n_embd) Layer normalization for the final output 
+        
+        # Linear layer to project the embeddings to the vocabulary size
+        logits = self.lm_head(x) # (B,T,vocab_size)
+
+        # Calculate loss if targets provided (for training). For inference, no need to calculate loss
+        loss = None
+        if targets is not None:
+            B, T, C = logits.shape
+            logits_flat = logits.view(B * T, C)
+            targets_flat = targets.view(B * T)
+            loss = F.cross_entropy(logits_flat, targets_flat)
+        
+        return logits, loss
+    
+    @classmethod
+    def from_pretrained(cls, model_type: str):
+        """
+        Loads the GPT-2 model weights from huggingface
+        """
+        raise NotImplementedError("Loading from pretrained weights is not yet implemented for GPT.")
+    
+    
+    def generate(self, idx: torch.Tensor, max_new_tokens: int, ddp_rank: int, device: torch.device) -> torch.Tensor:
+        """
+        Generate new tokens autoregressively in all the batch dimensions
+        (BxT) --> BxT+1, BxT+2, BxT+3, ...., BxT+max_new_tokens
+        
+        Process:
+        1. Take current sequence
+        2. Get predictions for next token
+        3. Sample from the probability distribution
+        4. Append to sequence
+        5. Repeat
+        
+        Note: We crop the input to seq_size to respect the model's context window.
+        
+        Args:
+            idx: Starting context, shape (batch_size, current_length)
+            max_new_tokens: Number of tokens to generate
+        
+        Returns:
+            Generated sequence, shape (batch_size, current_length + max_new_tokens)
+        """
+        sample_rgn = torch.Generator(device=device)  # Create a random number generator for sampling, to avoid using the global random state and affect the training process
+        sample_rgn.manual_seed(42 + ddp_rank)  # Seed the random number generator with the current step for reproducibility
+        with torch.no_grad():  # Disable gradient calculation for inference
+            for _ in range(max_new_tokens):
+                # Crop input sequence to maximum context length
+                idx_cropped = idx[:, -self.config.seq_size:] # (B, T) 
+                
+                # Get predictions
+                logits, _ = self(idx_cropped) # (B, T, vocab_size)
+                
+                # Focus on the last time step (next token prediction)
+                logits = logits[:, -1, :] # (B, vocab_size) 
+
+                # Convert to probabilities
+                probs = F.softmax(logits, dim = 1) # (B, vocab_size)
+
+                # Sample next token
+                topk_probs, topk_indices = torch.topk(probs, 50, dim=-1)  # Get top 50 probabilities and indices
+                ix = torch.multinomial(topk_probs, num_samples=1, generator=sample_rgn)  # Select a token from the top 50 probabilities (B, 1)
+                idx_next = torch.gather(topk_indices, -1, ix) # Gather the corresponding token indices based on the sampled probabilities
+
+                
+                # Append to sequence
+                idx = torch.cat((idx, idx_next), dim = 1) # (B, T+1)
+                
+            return idx
+```
+
+```python
+class GPT2Model(nn.Module):
+    """
+    GPT-2 Language Model.
+    
+    Architecture Overview:
+    =====================
+    
+    1. Token Embedding: Converts token IDs to dense vectors
+    2. Positional Embedding: Adds position information to each token
+    3. Transformer Blocks: Stack of attention + feed-forward layers
+    4. Layer Normalization: Final normalization before output
+    5. Language Modeling Head: Projects to vocabulary size for next-token prediction
+    
+    Key Concepts:
+    - Autoregressive: Predicts next token based on previous tokens
+    - Causal: Cannot look at future tokens during training
+    - Transformer: Uses attention mechanism for token interactions
+    """
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        
+        self.config = config
+        
+        self.transformer = nn.ModuleDict(dict(
+            
+            wte = nn.Embedding(config.vocab_size, config.n_embd), # Token ID -> embedding vector
+            wpe = nn.Embedding(config.seq_size, config.n_embd), # Position -> embedding vector
+            h = nn.ModuleList([
+                TransformerBlock(config) 
+                for _ in range(config.n_layer)
+                ]),
+            ln_f = nn.LayerNorm(config.n_embd)
+        )) # Stack of n_layer transformer blocks
+        
+        self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)                   # Project to vocabulary 
+    
+        # NEW! Weight sharing scheme: tie the input and output embeddings
+        self.transformer.wte.weight = self.lm_head.weight # 1:06:32 at Karpathy's video: https://www.youtube.com/watch?v=l8pRSuU81PU&t=2383s
+    
+        # New! Init params
+        self.apply(self._init_weights) # 1:15:00 at Karpathy's video: https://www.youtube.com/watch?v=l8pRSuU81PU&t=2383s
+   
+    # New! Init params    
+    def _init_weights(self, module):
+        """Initialize weights of the model."""
+
+        if isinstance(module, nn.Linear):
+            std = 0.02
+            if hasattr(module, 'CUSTOM_SCALE_INIT'):
+                std *= (2*self.config.n_layer)**-0.5 # the 2 comes for the 2 times residual connections occur 
+            torch.nn.init.normal_(module.weight, mean = 0.0, std = std)
+            if module.bias is not None:
+                torch.nn.init.zeros_(module.bias)
+        elif isinstance(module, nn.Embedding):
+            torch.nn.init.normal_(module.weight, mean = 0.0, std = 0.02)
+ 
+    def forward(self, idx: torch.Tensor, targets: Optional[torch.Tensor] = None) -> Tuple[torch.Tensor, Optional[torch.Tensor]]:
+        """
+        Forward pass through the model.
+        
+        Args:
+            idx: Input token indices, shape (batch_size, sequence_length)
+            targets: Target token indices for loss calculation, shape (batch_size, sequence_length)
+        
+        Returns:
+            logits: Predicted token probabilities, shape (batch_size, sequence_length, vocab_size)
+            loss: Cross-entropy loss if targets provided, None otherwise
+        """
+        
+        B,T = idx.shape # B: batch size, T: sequence length
+        assert T <= self.config.seq_size, f"Cannot forward sequence of length {T}, block size is only {self.config.seq_size}"
+        
+        # Create embeddings for the input tokens and add positional embeddings
+        pos = torch.arange(0, T, dtype=torch.long, device=idx.device) # position indices
+        pos_emb = self.transformer.wpe(pos) # position embeddings (T, n_embd)
+        tok_emb = self.transformer.wte(idx) # token embeddings (B,T, n_embd)
+
+        x = tok_emb + pos_emb # (B, T, n_embd)
+        
+        # Pass through the transformer blocks
+        for block in self.transformer.h:
+            x = block(x)
+            
+        # Final layer normalization
+        x = self.transformer.ln_f(x) # (B,T,C)
+        
+        # Linear layer to project the embeddings to the vocabulary size
+        logits = self.lm_head(x) # (B,T,vocab_size)
+
+        # Calculate loss if targets provided (for training). For inference, no need to calculate loss
+        loss = None
+        if targets is not None:
+            B, T, C = logits.shape
+            logits_flat = logits.view(B * T, C)
+            targets_flat = targets.view(B * T)
+            loss = F.cross_entropy(logits_flat, targets_flat)
+        
+        return logits, loss
+    
+    @classmethod
+    def from_pretrained(cls, model_type: str):
+        """
+        Loads the GPT-2 model weights from huggingface
+        """
+        assert model_type in {'gpt2', 'gpt2-medium', 'gpt2-large', 'gpt2-xl'}, "Model type must be one of: gpt2, gpt2-medium, gpt2-large, gpt2-xl"
+        print("loading weights from huggingface pretrained gpt: %s" % model_type)
+        
+        # n_layer, n_head, n_embd are determined by the model_type
+        config_args = {
+            'gpt2':        {'n_layer': 12, 'n_head': 12, 'n_embd': 768},
+            'gpt2-medium': {'n_layer': 24, 'n_head': 16, 'n_embd': 1024},
+            'gpt2-large':  {'n_layer': 36, 'n_head': 20, 'n_embd': 1280},
+            'gpt2-xl':     {'n_layer': 48, 'n_head': 25, 'n_embd': 1600}
+        }[model_type]
+        
+        config_args['vocab_size'] = 50257 # GPT-2 uses a fixed vocabulary size
+        config_args['seq_size'] = 1024 # GPT-2 uses a fixed sequence length
+        # create a from-scratch initialized minGPT model
+
+        config = GPT2Config(**config_args)
+        model = GPT2Model(config)
+
+        sd = model.state_dict()
+        sd_keys = sd.keys()
+        sd_keys = [k for k in sd_keys if not k.endswith('.attn.bias')] # discard this mask / buffer, it is not needed
+        
+        # init huggingface/transformers model
+        model_hf = GPT2LMHeadModel.from_pretrained(model_type)
+        sd_hf = model_hf.state_dict()
+        
+        # copy while ensuring all of the parameters are aligned and match in names and shapes
+        sd_keys_hf = sd_hf.keys()
+        sd_keys_hf = [k for k in sd_keys_hf if not k.endswith('.attn.masked_bias')]  # ...
+        sd_keys_hf = [k for k in sd_keys_hf if not k.endswith('.attn.bias')] # ...
+        
+        transposed = ['attn.c_attn.weight', 'attn.c_proj.weight', 'mlp.c_fc.weight', 'mlp.c_proj.weight']
+        # Basically the openai checkpoints use a "Conv1D" module, but we only want to use a vanilla ...
+        # this means that we have to transpose these weights to match when we import them
+        assert len(sd_keys_hf) == len(sd_keys), "Mismatch in number of keys between HF and our model"
+        for k in sd_keys_hf:
+            if any(k.endswith(w) for w in transposed):
+                # special treatment for the Conv1D weights we need to transpose
+                assert sd_hf[k].shape[::-1] == sd[k].shape, f"Shape mismatch for {k}"
+                with torch.no_grad():
+                    sd[k].copy_(sd_hf[k].t()) # transpose 
+            else:
+                # vanilla copy over the other parameters
+                assert sd_hf[k].shape == sd[k].shape, f"Shape mismatch for {k}"
+                with torch.no_grad():
+                    sd[k].copy_(sd_hf[k])
+        return model
+    
+    
+    def generate(self, idx: torch.Tensor, max_new_tokens: int, ddp_rank: int, device: torch.device) -> torch.Tensor:
+        """
+        Generate new tokens autoregressively in all the batch dimensions
+        (BxT) --> BxT+1, BxT+2, BxT+3, ...., BxT+max_new_tokens
+        
+        Process:
+        1. Take current sequence
+        2. Get predictions for next token
+        3. Sample from the probability distribution
+        4. Append to sequence
+        5. Repeat
+        
+        Note: We crop the input to seq_size to respect the model's context window.
+        
+        Args:
+            idx: Starting context, shape (batch_size, current_length)
+            max_new_tokens: Number of tokens to generate
+        
+        Returns:
+            Generated sequence, shape (batch_size, current_length + max_new_tokens)
+        """
+        sample_rgn = torch.Generator(device=device)  # Create a random number generator for sampling, to avoid using the global random state and affect the training process
+        sample_rgn.manual_seed(42 + ddp_rank)  # Seed the random number generator with the current step for reproducibility
+        with torch.no_grad():  # Disable gradient calculation for inference
+            for _ in range(max_new_tokens):
+                # Crop input sequence to maximum context length
+                idx_cropped = idx[:, -self.config.seq_size:] # (B, T) 
+                
+                # Get predictions
+                logits, _ = self(idx_cropped) # (B, T, vocab_size)
+                
+                # Focus on the last time step (next token prediction)
+                logits = logits[:, -1, :] # (B, vocab_size) 
+
+                # Convert to probabilities
+                probs = F.softmax(logits, dim = 1) # (B, vocab_size)
+
+                # Sample next token
+                topk_probs, topk_indices = torch.topk(probs, 50, dim=-1)  # Get top 50 probabilities and indices
+                ix = torch.multinomial(topk_probs, num_samples=1, generator=sample_rgn)  # Select a token from the top 50 probabilities (B, 1)
+                idx_next = torch.gather(topk_indices, -1, ix) # Gather the corresponding token indices based on the sampled probabilities
+
+                
+                # Append to sequence
+                idx = torch.cat((idx, idx_next), dim = 1) # (B, T+1)
+                
+            return idx
+```
 
 # GPU Use
 
