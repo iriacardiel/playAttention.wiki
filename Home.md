@@ -428,6 +428,51 @@ class FeedForward(nn.Module):
 
 **Why GeLU?** --> [ReLU vs. GeLU](https://medium.com/better-ml/relu-vs-gelu-d322422f5147)
 
+## Transformer block: MHA + Feedforward
+
+ The complete transformer block includes the Multi-head attention module concatenated with the Feed-forward module. Each of these is preceded by a LayerNorm (pre-norm architecture).
+    
+1. LayerNorm -> Multi-Head Attention -> Residual Connection
+2. LayerNorm -> Feed-Forward Network (MLP) -> Residual Connection
+    
+Key Components:
+- Pre-LayerNorm: Normalizes inputs before each sub-layer (more stable training)
+- Residual Connections: Allow gradients to flow directly, enabling deep networks
+- Multi-Head Attention: Allows tokens to communicate with each other
+- Feed-Forward: Processes the attended information
+    
+Why Pre-LayerNorm?
+- Original transformers used Post-LayerNorm (after residual connection)
+- Pre-LayerNorm has been shown to be more stable and easier to train
+- It helps with gradient flow in deep networks
+
+
+<p align="center">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/transformer_block.png">
+</p>
+
+```python
+class TransformerBlock(nn.Module):
+
+    def __init__(self, config: ModelConfig):
+        super().__init__()
+        
+        self.ln_1 = nn.LayerNorm(config.n_embd)              # Pre-Norm
+        self.attn = MultiHeadAttention(config)               # Multi-Head Causal Self-Attention
+        self.ln_2 = nn.LayerNorm(config.n_embd)              # Pre-Norm
+        self.mlp = FeedForward(config)                       # Feedforward (MLP)
+
+    def forward(self,  x: torch.Tensor) -> torch.Tensor:
+        
+        # Multi-Head Causal Self-Attention with Pre-Norm and Skip Connection
+        x = x + self.attn(self.ln_1(x))
+        
+        # Feedforward (MLP) with Pre-Norm and Skip Connection
+        x = x + self.mlp(self.ln_2(x))          
+           
+        return x
+```
+
 ## LLM Head
 
 
