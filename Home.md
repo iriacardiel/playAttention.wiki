@@ -446,6 +446,9 @@ Why Pre-LayerNorm?
 - Pre-LayerNorm has been shown to be more stable and easier to train
 - It helps with gradient flow in deep networks
 
+<p align="center">
+  <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/transformer_block.png">
+</p>
 
 ```python
 class TransformerBlock(nn.Module):
