@@ -479,6 +479,31 @@ class TransformerBlock(nn.Module):
   <img src="https://raw.githubusercontent.com/iriacardiel/playAttention/master/media/llm_head.png">
 </p>
 
+```python
+self.lm_head = nn.Linear(config.n_embd, config.vocab_size, bias=False)     
+
+# Linear layer to project the embeddings to the vocabulary size
+logits = self.lm_head(x) # (B,T,vocab_size)
+
+...
+
+# Focus on the last time step (next token prediction)
+logits = logits[:, -1, :] # (B, vocab_size) 
+
+# Convert to probabilities
+probs = F.softmax(logits, dim = 1) # (B, vocab_size)
+
+# Sample next token
+topk_probs, topk_indices = torch.topk(probs, 50, dim=-1)  # Get top 50 probabilities and indices
+ix = torch.multinomial(topk_probs, num_samples=1, generator=sample_rgn)  # Select a token from the top 50 probabilities (B, 1)
+idx_next = torch.gather(topk_indices, -1, ix) # Gather the corresponding token indices based on the sampled probabilities
+
+                
+# Append to sequence
+idx = torch.cat((idx, idx_next), dim = 1) # (B, T+1)
+
+
+```
 
 # GPU Use
 
